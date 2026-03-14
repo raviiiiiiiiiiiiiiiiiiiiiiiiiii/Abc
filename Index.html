@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Growth Motion Graphic</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'DM Mono', monospace;
+  }
+
+  #stage {
+    position: relative;
+    width: 800px;
+    height: 450px;
+    background: #000;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  canvas { position: absolute; top: 0; left: 0; }
+
+  #overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  #year-counter {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: #00ffaa;
+    opacity: 0;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    transition: opacity 0.3s;
+  }
+
+  #main-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 96px;
+    line-height: 0.9;
+    text-align: center;
+    color: #fff;
+    opacity: 0;
+    transform: scale(0.6) translateY(30px);
+    transition: opacity 0.1s, transform 0.1s;
+    text-shadow: 0 0 60px rgba(0,255,170,0.4);
+    letter-spacing: 2px;
+  }
+
+  #sub-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 8px;
+    color: #888;
+    text-transform: uppercase;
+    opacity: 0;
+    margin-top: 16px;
+    transition: opacity 0.3s;
+  }
+
+  #stat-flash {
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    text-align: right;
+    opacity: 0;
+  }
+
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    color: #00ffaa;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: #555;
+    text-transform: uppercase;
+  }
+
+  #flash-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #00ffaa;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #replay-btn {
+    margin-top: 20px;
+    background: transparent;
+    border: 1px solid #333;
+    color: #555;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    padding: 10px 24px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+  #replay-btn:hover { border-color: #00ffaa; color: #00ffaa; }
+
+  #progress-bar {
+    width: 800px;
+    height: 2px;
+    background: #111;
+    margin-top: 8px;
+  }
+  #progress-fill {
+    height: 100%;
+    background: #00ffaa;
+    width: 0%;
+    transition: width 0.05s linear;
+    box-shadow: 0 0 8px #00ffaa;
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="graphCanvas"></canvas>
+  <canvas id="neuralCanvas"></canvas>
+
+  <div id="flash-overlay"></div>
+
+  <div id="stat-flash">
+    <div class="stat-num" id="stat-num">1,800%</div>
+    <div class="stat-label">AI Investment Growth</div>
+    <div class="stat-label">2019 → 2024</div>
+  </div>
+
+  <div id="overlay">
+    <div id="year-counter">2019 ——— 2024</div>
+    <div id="main-title">AI IS<br>EXPLODING</div>
+    <div id="sub-title">The exponential age has begun</div>
+  </div>
+</div>
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button id="replay-btn" onclick="startAnimation()">↺ Replay</button>
+
+<script>
+const W = 800, H = 450;
+
+// --- CANVAS SETUP ---
+const bgC = document.getElementById('bgCanvas');
+const graphC = document.getElementById('graphCanvas');
+const neuralC = document.getElementById('neuralCanvas');
+[bgC, graphC, neuralC].forEach(c => { c.width = W; c.height = H; });
+const bg = bgC.getContext('2d');
+const gc = graphC.getContext('2d');
+const nc = neuralC.getContext('2d');
+
+// --- NEURAL NETWORK NODES ---
+const nodes = [];
+const edges = [];
+function initNeural() {
+  nodes.length = 0; edges.length = 0;
+  const cols = [80, 200, 320, 440, 560, 680, 760];
+  const rowCounts = [2, 3, 4, 5, 4, 3, 2];
+  cols.forEach((x, ci) => {
+    const count = rowCounts[ci];
+    const startY = (H - count * 60) / 2;
+    for (let i = 0; i < count; i++) {
+      nodes.push({ x, y: startY + i * 60 + 30, layer: ci, pulse: Math.random() * Math.PI * 2, active: false, activateAt: 0 });
+    }
+  });
+  nodes.forEach((n, i) => {
+    nodes.forEach((m, j) => {
+      if (m.layer === n.layer + 1) {
+        edges.push({ from: i, to: j, signal: 0, signalPos: 0, active: false });
+      }
+    });
+  });
+}
+
+// --- GRAPH DATA ---
+const dataPoints = [
+  { year: '2019', val: 0.05 },
+  { year: '2020', val: 0.09 },
+  { year: '2021', val: 0.18 },
+  { year: '2022', val: 0.35 },
+  { year: '2023', val: 0.62 },
+  { year: '2024', val: 1.0 },
+];
+
+let animStart = null;
+let rafId = null;
+const DURATION = 5200;
+
+function easeInExpo(t) { return t === 0 ? 0 : Math.pow(2, 10 * t - 10); }
+function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function drawBg(t) {
+  bg.clearRect(0, 0, W, H);
+
+  // Deep dark gradient
+  const grad = bg.createRadialGradient(W/2, H/2, 0, W/2, H/2, 500);
+  grad.addColorStop(0, `rgba(0,8,4,1)`);
+  grad.addColorStop(1, `rgba(0,0,0,1)`);
+  bg.fillStyle = grad;
+  bg.fillRect(0, 0, W, H);
+
+  // Scanlines
+  for (let y = 0; y < H; y += 3) {
+    bg.fillStyle = 'rgba(0,0,0,0.15)';
+    bg.fillRect(0, y, W, 1);
+  }
+
+  // Horizontal grid lines
+  bg.strokeStyle = 'rgba(0,255,170,0.04)';
+  bg.lineWidth = 1;
+  for (let i = 1; i < 6; i++) {
+    bg.beginPath();
+    bg.moveTo(0, i * H/6);
+    bg.lineTo(W, i * H/6);
+    bg.stroke();
+  }
+
+  // Vignette
+  const vig = bg.createRadialGradient(W/2, H/2, 100, W/2, H/2, 500);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.7)');
+  bg.fillStyle = vig;
+  bg.fillRect(0, 0, W, H);
+}
+
+function drawNeural(t, phase) {
+  nc.clearRect(0, 0, W, H);
+  if (phase > 0.85) return; // hide when title appears
+
+  const alpha = phase < 0.1 ? phase / 0.1 : phase > 0.7 ? 1 - (phase - 0.7) / 0.15 : 1;
+
+  // Draw edges
+  edges.forEach(e => {
+    const from = nodes[e.from];
+    const to = nodes[e.to];
+    const pulse = (Math.sin(t * 0.003 + from.pulse) + 1) / 2;
+    nc.strokeStyle = `rgba(0,255,170,${0.05 + pulse * 0.08 * alpha})`;
+    nc.lineWidth = 0.5;
+    nc.beginPath();
+    nc.moveTo(from.x, from.y);
+    nc.lineTo(to.x, to.y);
+    nc.stroke();
+
+    // Signal particle
+    const sp = (t * 0.0008 + e.from * 0.13) % 1;
+    const sx = lerp(from.x, to.x, sp);
+    const sy = lerp(from.y, to.y, sp);
+    nc.beginPath();
+    nc.arc(sx, sy, 1.5, 0, Math.PI * 2);
+    nc.fillStyle = `rgba(0,255,170,${0.6 * alpha})`;
+    nc.fill();
+  });
+
+  // Draw nodes
+  nodes.forEach(node => {
+    const pulse = (Math.sin(t * 0.002 + node.pulse) + 1) / 2;
+    const r = 3 + pulse * 2;
+
+    // Glow
+    const grd = nc.createRadialGradient(node.x, node.y, 0, node.x, node.y, r * 4);
+    grd.addColorStop(0, `rgba(0,255,170,${0.3 * alpha})`);
+    grd.addColorStop(1, 'rgba(0,255,170,0)');
+    nc.fillStyle = grd;
+    nc.beginPath();
+    nc.arc(node.x, node.y, r * 4, 0, Math.PI * 2);
+    nc.fill();
+
+    nc.beginPath();
+    nc.arc(node.x, node.y, r, 0, Math.PI * 2);
+    nc.fillStyle = `rgba(0,255,170,${(0.4 + pulse * 0.6) * alpha})`;
+    nc.fill();
+  });
+}
+
+function drawGraph(t, phase) {
+  gc.clearRect(0, 0, W, H);
+
+  // Show graph from phase 0.15 to 0.85
+  if (phase < 0.1 || phase > 0.92) return;
+  const gAlpha = phase < 0.2 ? (phase - 0.1) / 0.1 : phase > 0.82 ? 1 - (phase - 0.82) / 0.1 : 1;
+
+  const gx = 60, gy = 60, gw = W - 120, gh = H - 130;
+  const progress = Math.min(1, (phase - 0.15) / 0.55);
+  const curveP = easeInExpo(progress);
+
+  // Axes
+  gc.strokeStyle = `rgba(255,255,255,${0.15 * gAlpha})`;
+  gc.lineWidth = 1;
+  gc.beginPath();
+  gc.moveTo(gx, gy); gc.lineTo(gx, gy + gh);
+  gc.lineTo(gx + gw, gy + gh);
+  gc.stroke();
+
+  // Year labels
+  gc.fillStyle = `rgba(100,100,100,${gAlpha})`;
+  gc.font = '10px DM Mono';
+  gc.textAlign = 'center';
+  dataPoints.forEach((d, i) => {
+    const x = gx + (i / (dataPoints.length - 1)) * gw;
+    gc.fillText(d.year, x, gy + gh + 18);
+  });
+
+  // Filled area under curve
+  const totalPts = Math.floor(curveP * (dataPoints.length - 1) * 20);
+  if (totalPts > 1) {
+    gc.beginPath();
+    gc.moveTo(gx, gy + gh);
+    for (let i = 0; i <= totalPts; i++) {
+      const frac = i / ((dataPoints.length - 1) * 20);
+      const idx = frac * (dataPoints.length - 1);
+      const lo = Math.floor(idx), hi = Math.min(dataPoints.length - 1, lo + 1);
+      const t2 = idx - lo;
+      const val = lerp(dataPoints[lo].val, dataPoints[hi].val, t2);
+      const x = gx + frac * gw;
+      const y = gy + gh - val * gh;
+      gc.lineTo(x, y);
+    }
+    gc.lineTo(gx + (totalPts / ((dataPoints.length - 1) * 20)) * gw, gy + gh);
+    gc.closePath();
+    const areaGrad = gc.createLinearGradient(0, gy, 0, gy + gh);
+    areaGrad.addColorStop(0, `rgba(0,255,170,${0.25 * gAlpha})`);
+    areaGrad.addColorStop(1, `rgba(0,255,170,0.01)`);
+    gc.fillStyle = areaGrad;
+    gc.fill();
+  }
+
+  // Curve line
+  if (totalPts > 1) {
+    gc.beginPath();
+    for (let i = 0; i <= totalPts; i++) {
+      const frac = i / ((dataPoints.length - 1) * 20);
+      const idx = frac * (dataPoints.length - 1);
+      const lo = Math.floor(idx), hi = Math.min(dataPoints.length - 1, lo + 1);
+      const t2 = idx - lo;
+      const val = lerp(dataPoints[lo].val, dataPoints[hi].val, t2);
+      const x = gx + frac * gw;
+      const y = gy + gh - val * gh;
+      i === 0 ? gc.moveTo(x, y) : gc.lineTo(x, y);
+    }
+    gc.strokeStyle = `rgba(0,255,170,${gAlpha})`;
+    gc.lineWidth = 2.5;
+    gc.shadowColor = '#00ffaa';
+    gc.shadowBlur = 12;
+    gc.stroke();
+    gc.shadowBlur = 0;
+
+    // Dot at tip
+    const frac = curveP;
+    const idx = frac * (dataPoints.length - 1);
+    const lo = Math.floor(idx), hi = Math.min(dataPoints.length - 1, lo + 1);
+    const t2 = idx - lo;
+    const val = lerp(dataPoints[lo].val, dataPoints[hi].val, t2);
+    const dotX = gx + frac * gw;
+    const dotY = gy + gh - val * gh;
+    gc.beginPath();
+    gc.arc(dotX, dotY, 5, 0, Math.PI * 2);
+    gc.fillStyle = '#00ffaa';
+    gc.shadowColor = '#00ffaa';
+    gc.shadowBlur = 20;
+    gc.fill();
+    gc.shadowBlur = 0;
+  }
+}
+
+function updateDOM(phase, t) {
+  const flash = document.getElementById('flash-overlay');
+  const title = document.getElementById('main-title');
+  const sub = document.getElementById('sub-title');
+  const yearC = document.getElementById('year-counter');
+  const statF = document.getElementById('stat-flash');
+  const statNum = document.getElementById('stat-num');
+  const prog = document.getElementById('progress-fill');
+
+  prog.style.width = (phase * 100) + '%';
+
+  // Year counter — phase 0.1 to 0.7
+  if (phase > 0.1 && phase < 0.75) {
+    yearC.style.opacity = phase < 0.2 ? (phase - 0.1) / 0.1 : phase > 0.65 ? 1 - (phase - 0.65) / 0.1 : 1;
+    const yr = Math.floor(2019 + (phase - 0.1) / 0.65 * 5);
+    yearC.textContent = `${yr} ——— PRESENT`;
+  } else {
+    yearC.style.opacity = 0;
+  }
+
+  // Stat flash — phase 0.5 to 0.75
+  if (phase > 0.5 && phase < 0.8) {
+    const a = phase < 0.58 ? (phase - 0.5) / 0.08 : phase > 0.72 ? 1 - (phase - 0.72) / 0.08 : 1;
+    statF.style.opacity = a;
+    const pct = Math.floor(easeInExpo(Math.min(1, (phase - 0.5) / 0.25)) * 1800);
+    statNum.textContent = pct.toLocaleString() + '%';
+  } else {
+    statF.style.opacity = 0;
+  }
+
+  // Flash white — phase ~0.82
+  if (phase > 0.82 && phase < 0.87) {
+    flash.style.opacity = 1 - (phase - 0.82) / 0.05;
+  } else {
+    flash.style.opacity = 0;
+  }
+
+  // Title slam — phase 0.85 to end
+  if (phase > 0.85) {
+    const a = easeOutQuart(Math.min(1, (phase - 0.85) / 0.08));
+    title.style.opacity = a;
+    const sc = lerp(0.6, 1, easeOutQuart(Math.min(1, (phase - 0.85) / 0.1)));
+    const ty = lerp(30, 0, easeOutQuart(Math.min(1, (phase - 0.85) / 0.1)));
+    title.style.transform = `scale(${sc}) translateY(${ty}px)`;
+    sub.style.opacity = phase > 0.92 ? easeOutQuart((phase - 0.92) / 0.08) : 0;
+  } else {
+    title.style.opacity = 0;
+    title.style.transform = 'scale(0.6) translateY(30px)';
+    sub.style.opacity = 0;
+  }
+}
+
+function resetDOM() {
+  document.getElementById('flash-overlay').style.opacity = 0;
+  document.getElementById('main-title').style.opacity = 0;
+  document.getElementById('main-title').style.transform = 'scale(0.6) translateY(30px)';
+  document.getElementById('sub-title').style.opacity = 0;
+  document.getElementById('year-counter').style.opacity = 0;
+  document.getElementById('stat-flash').style.opacity = 0;
+  document.getElementById('progress-fill').style.width = '0%';
+}
+
+function frame(ts) {
+  if (!animStart) animStart = ts;
+  const elapsed = ts - animStart;
+  const phase = Math.min(1, elapsed / DURATION);
+
+  drawBg(elapsed);
+  drawNeural(elapsed, phase);
+  drawGraph(elapsed, phase);
+  updateDOM(phase, elapsed);
+
+  if (phase < 1) {
+    rafId = requestAnimationFrame(frame);
+  }
+}
+
+function startAnimation() {
+  if (rafId) cancelAnimationFrame(rafId);
+  animStart = null;
+  resetDOM();
+  initNeural();
+  rafId = requestAnimationFrame(frame);
+}
+
+initNeural();
+startAnimation();
+</script>
+</body>
+</html>
